@@ -26,7 +26,7 @@ No package installation is needed. From the project folder, start a small local 
 python -m http.server 8000
 ```
 
-Then open [http://localhost:8000](http://localhost:8000) and choose a game. You can also open `index.html` directly in a browser.
+Then open [http://localhost:8000](http://localhost:8000) and choose a game. To open a game directly, use a local server URL such as [http://localhost:8000/games/plinko.html](http://localhost:8000/games/plinko.html). Avoid opening the game files with a `file://` URL: browsers treat local files as separate security origins, which can trigger console warnings and interfere with shared storage and page navigation.
 
 ## Project map
 

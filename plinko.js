@@ -134,7 +134,8 @@ function plinkoDrawBall(ctx, x, y, spacing) {
 
 function plinkoDrawBoard(animation = null) {
   const {width, height} = plinkoCanvasMetrics();
-  const rows = Number(plinkoRowsInput.value);
+  const requestedRows = Number(plinkoRowsInput.value);
+  const rows = Number.isFinite(requestedRows) ? Math.max(8, Math.min(16, Math.round(requestedRows))) : 16;
   const {spacing, top, rowGap} = plinkoCoordinates(rows, width, height);
   const ctx = plinkoContext;
   ctx.clearRect(0, 0, width, height);
@@ -150,25 +151,27 @@ function plinkoDrawBoard(animation = null) {
     }
   }
 
-  const path = animation?.path || plinkoDrawnPath;
+  const candidatePath = Array.isArray(animation?.path) ? animation.path : plinkoDrawnPath;
+  const path = Array.isArray(candidatePath) ? candidatePath : null;
   if (!path) {
-    plinkoDrawBall(ctx, width / 2, top, spacing);
+    plinkoDrawBall(ctx, width / 2, top - 10, spacing);
     return;
   }
-  const stepPosition = animation?.step ?? rows;
+  const requestedStep = Number(animation?.step);
+  const stepPosition = animation && Number.isFinite(requestedStep) ? Math.max(0, Math.min(rows, requestedStep)) : rows;
   let rights = 0;
   const positions = [{x: width / 2, y: top}];
   for (let step = 0; step < rows; step++) {
     rights += path[step] ? 1 : 0;
     positions.push({x: width / 2 + (2 * rights - (step + 1)) * spacing / 2, y: top + (step + 1) * rowGap});
   }
-  const shownSteps = Math.min(rows, Math.floor(stepPosition));
+  const shownSteps = Math.max(0, Math.min(rows, Math.floor(stepPosition)));
   ctx.beginPath();
   positions.slice(0, shownSteps + 1).forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
-  let ball = positions[shownSteps];
-  if (stepPosition < rows) {
+  let ball = positions[shownSteps] || positions[positions.length - 1] || {x: width / 2, y: top};
+  if (stepPosition < rows && shownSteps < rows) {
     const fraction = Math.max(0, stepPosition - shownSteps);
-    const next = positions[shownSteps + 1];
+    const next = positions[shownSteps + 1] || ball;
     ball = {x: ball.x + (next.x - ball.x) * fraction, y: ball.y + (next.y - ball.y) * fraction};
     ctx.lineTo(ball.x, ball.y);
   }
@@ -208,7 +211,8 @@ function plinkoAnimate(path) {
     }, duration + 1200);
     function frame(now) {
       if (finished) return;
-      const progress = Math.min(1, (now - start) / duration);
+      const timestamp = Number.isFinite(now) ? now : performance.now();
+      const progress = Math.max(0, Math.min(1, (timestamp - start) / duration));
       try {
         plinkoDrawBoard({path, step: progress * path.length});
         if (progress < 1) requestAnimationFrame(frame);
