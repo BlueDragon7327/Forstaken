@@ -20,10 +20,11 @@ const edgeMultipliers = {
 };
 const suppliedLow16 = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16];
 const shapePower = {low: 1.35, medium: 2.1, high: 3.5, expert: 5.5};
-let plinkoBusy = false;
-let plinkoAutoRunning = false;
+const plinkoActiveBalls = [];
+const plinkoLandedBalls = [];
+let plinkoAnimationFrame = null;
+let plinkoAutoSession = null;
 let plinkoLastSlot = -1;
-let plinkoDrawnPath = null;
 
 function plinkoChoose(n, k) {
   k = Math.min(k, n - k);
@@ -82,10 +83,10 @@ function plinkoRenderTable(clearResult = true) {
   plinkoFairnessTotal.textContent = total.toLocaleString('en-US');
   if (clearResult) {
     plinkoLastSlot = -1;
+    plinkoLandedBalls.length = 0;
     plinkoLastResult.hidden = true;
     plinkoStatus.textContent = 'Choose a bet and start playing';
   }
-  plinkoDrawnPath = null;
   plinkoDrawBoard();
 }
 
@@ -132,7 +133,40 @@ function plinkoDrawBall(ctx, x, y, spacing) {
   ctx.restore();
 }
 
-function plinkoDrawBoard(animation = null) {
+function plinkoBallPosition(path, stepPosition, rows, width, height) {
+  const {spacing, top, rowGap} = plinkoCoordinates(rows, width, height);
+  const safePath = Array.isArray(path) ? path : [];
+  const positions = [{x: width / 2, y: top}];
+  let rights = 0;
+  for (let step = 0; step < rows; step++) {
+    rights += safePath[step] === 1 ? 1 : 0;
+    positions.push({x: width / 2 + (2 * rights - (step + 1)) * spacing / 2, y: top + (step + 1) * rowGap});
+  }
+  const boundedStep = Math.max(0, Math.min(rows, Number(stepPosition) || 0));
+  const index = Math.min(rows, Math.floor(boundedStep));
+  const from = positions[index] || positions[positions.length - 1];
+  const to = positions[Math.min(rows, index + 1)] || from;
+  const fraction = index >= rows ? 0 : boundedStep - index;
+  return {
+    x: from.x + (to.x - from.x) * fraction,
+    y: from.y + (to.y - from.y) * fraction,
+    spacing
+  };
+}
+
+function plinkoDrawStackBall(ctx, x, y, color) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#d9f2ff';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function plinkoDrawBoard() {
   const {width, height} = plinkoCanvasMetrics();
   const requestedRows = Number(plinkoRowsInput.value);
   const rows = Number.isFinite(requestedRows) ? Math.max(8, Math.min(16, Math.round(requestedRows))) : 16;
@@ -151,80 +185,128 @@ function plinkoDrawBoard(animation = null) {
     }
   }
 
-  const candidatePath = Array.isArray(animation?.path) ? animation.path : plinkoDrawnPath;
-  const path = Array.isArray(candidatePath) ? candidatePath : null;
-  if (!path) {
+  const perSlot = Array.from({length: rows + 1}, () => []);
+  plinkoLandedBalls.forEach(ball => perSlot[ball.slot]?.push(ball));
+  perSlot.forEach((balls, slot) => {
+    const shown = balls.slice(-8);
+    if (!shown.length) return;
+    const {x, y: bottom} = plinkoCoordinates(rows, width, height, slot);
+    shown.forEach((ball, index) => {
+      const layer = shown.length - index - 1;
+      const horizontal = (index % 2 ? 1 : -1) * Math.floor(index / 2) * 4;
+      const color = ball.profit > 0 ? '#18d82b' : ball.profit < 0 ? '#ef2854' : '#67b8ff';
+      plinkoDrawStackBall(ctx, x + horizontal, bottom - 8 - layer * 10, color);
+    });
+    if (balls.length > shown.length) {
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#d9e2e8';
+      ctx.fillText(`+${balls.length - shown.length}`, x, bottom - 8 - shown.length * 10 - 8);
+    }
+  });
+
+  if (!plinkoActiveBalls.length && !plinkoLandedBalls.length) {
     plinkoDrawBall(ctx, width / 2, top - 10, spacing);
-    return;
   }
-  const requestedStep = Number(animation?.step);
-  const stepPosition = animation && Number.isFinite(requestedStep) ? Math.max(0, Math.min(rows, requestedStep)) : rows;
-  let rights = 0;
-  const positions = [{x: width / 2, y: top}];
-  for (let step = 0; step < rows; step++) {
-    rights += path[step] ? 1 : 0;
-    positions.push({x: width / 2 + (2 * rights - (step + 1)) * spacing / 2, y: top + (step + 1) * rowGap});
-  }
-  const shownSteps = Math.max(0, Math.min(rows, Math.floor(stepPosition)));
-  ctx.beginPath();
-  positions.slice(0, shownSteps + 1).forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
-  let ball = positions[shownSteps] || positions[positions.length - 1] || {x: width / 2, y: top};
-  if (stepPosition < rows && shownSteps < rows) {
-    const fraction = Math.max(0, stepPosition - shownSteps);
-    const next = positions[shownSteps + 1] || ball;
-    ball = {x: ball.x + (next.x - ball.x) * fraction, y: ball.y + (next.y - ball.y) * fraction};
-    ctx.lineTo(ball.x, ball.y);
-  }
-  ctx.strokeStyle = 'rgba(61, 166, 255, .35)';
-  ctx.lineWidth = 2;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-  plinkoDrawBall(ctx, ball.x, ball.y, spacing);
+  plinkoActiveBalls.forEach(ball => {
+    const ballRows = Math.max(8, Math.min(16, Math.round(Number(ball.rows) || rows)));
+    const stepPosition = ball.progress * ballRows;
+    const point = plinkoBallPosition(ball.path, stepPosition, ballRows, width, height);
+    const pathLength = Math.max(0, Math.min(ballRows, Math.floor(stepPosition)));
+    let rights = 0;
+    ctx.beginPath();
+    ctx.moveTo(width / 2, top);
+    for (let step = 0; step < pathLength; step++) {
+      rights += ball.path[step] === 1 ? 1 : 0;
+      ctx.lineTo(width / 2 + (2 * rights - (step + 1)) * spacing / 2, top + (step + 1) * rowGap);
+    }
+    ctx.lineTo(point.x, point.y);
+    ctx.strokeStyle = 'rgba(61, 166, 255, .35)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    plinkoDrawBall(ctx, point.x, point.y, spacing);
+  });
 }
 
-function plinkoAnimate(path) {
-  plinkoDrawnPath = path;
-  if (plinkoInstant.checked) {
-    plinkoDrawBoard({path, step: path.length});
-    return Promise.resolve();
-  }
-  return new Promise((resolve, reject) => {
-    const start = performance.now();
-    const duration = Math.max(600, path.length * 76);
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(fallback);
-      resolve();
-    };
-    const fallback = setTimeout(() => {
-      if (finished) return;
-      try {
-        plinkoDrawBoard({path, step: path.length});
-        finish();
-      } catch (error) {
-        finished = true;
-        clearTimeout(fallback);
-        reject(error);
-      }
-    }, duration + 1200);
-    function frame(now) {
-      if (finished) return;
-      const timestamp = Number.isFinite(now) ? now : performance.now();
-      const progress = Math.max(0, Math.min(1, (timestamp - start) / duration));
-      try {
-        plinkoDrawBoard({path, step: progress * path.length});
-        if (progress < 1) requestAnimationFrame(frame);
-        else finish();
-      } catch (error) {
-        finished = true;
-        clearTimeout(fallback);
-        reject(error);
-      }
+function plinkoUpdateControls() {
+  const hasBallsInFlight = plinkoActiveBalls.length > 0;
+  plinkoRowsInput.disabled = hasBallsInFlight;
+  plinkoRiskInput.disabled = hasBallsInFlight;
+  const autoMode = !document.getElementById('plinko-auto-options').hidden;
+  plinkoAction.textContent = plinkoAutoSession?.running ? 'Stop Autobet' : autoMode ? 'Start Autobet' : 'Bet';
+}
+
+function plinkoAnimate(ball) {
+  return new Promise(resolve => {
+    ball.resolve = resolve;
+    ball.startedAt = performance.now();
+    ball.progress = 0;
+    ball.duration = Math.max(600, ball.rows * 76);
+    plinkoActiveBalls.push(ball);
+    plinkoUpdateControls();
+    if (plinkoInstant.checked) {
+      ball.progress = 1;
+      plinkoFinishBall(ball);
+      return;
     }
-    requestAnimationFrame(frame);
+    ball.fallback = setTimeout(() => plinkoFinishBall(ball), ball.duration + 1500);
+    plinkoDrawBoard();
+    plinkoEnsureAnimationFrame();
   });
+}
+
+function plinkoEnsureAnimationFrame() {
+  if (plinkoAnimationFrame !== null || !plinkoActiveBalls.length) return;
+  const frame = now => {
+    plinkoAnimationFrame = null;
+    const timestamp = Number.isFinite(now) ? now : performance.now();
+    const finished = [];
+    plinkoActiveBalls.forEach(ball => {
+      ball.progress = Math.max(0, Math.min(1, (timestamp - ball.startedAt) / ball.duration));
+      if (ball.progress >= 1) finished.push(ball);
+    });
+    try {
+      plinkoDrawBoard();
+      finished.forEach(plinkoFinishBall);
+      if (plinkoActiveBalls.length) plinkoAnimationFrame = requestAnimationFrame(frame);
+    } catch (error) {
+      console.error('Plinko animation frame failed:', error);
+      [...plinkoActiveBalls].forEach(ball => plinkoFinishBall(ball));
+    }
+  };
+  plinkoAnimationFrame = requestAnimationFrame(frame);
+}
+
+function plinkoFinishBall(ball) {
+  if (!ball || ball.settled) return;
+  ball.settled = true;
+  clearTimeout(ball.fallback);
+  ball.progress = 1;
+  const activeIndex = plinkoActiveBalls.indexOf(ball);
+  if (activeIndex >= 0) plinkoActiveBalls.splice(activeIndex, 1);
+  balance = Math.round((balance + ball.returned) * 100) / 100;
+  localStorage.setItem('virtualBalance', balance);
+  renderBalance();
+  plinkoRecordStats(ball.bet, ball.profit, ball.won);
+  plinkoLandedBalls.push({slot: ball.slot, profit: ball.profit});
+  if (plinkoLandedBalls.length > 250) plinkoLandedBalls.splice(0, plinkoLandedBalls.length - 250);
+  plinkoLastSlot = ball.slot;
+  plinkoLastResult.textContent = plinkoFormatMultiplier(ball.multiplier);
+  plinkoLastResult.className = ball.profit < 0 ? 'plinko-result-loss' : 'plinko-result-win';
+  plinkoLastResult.hidden = false;
+  plinkoPayouts.querySelectorAll('.landed').forEach(cell => cell.classList.remove('landed'));
+  plinkoPayouts.querySelector(`[data-slot="${ball.slot}"]`)?.classList.add('landed');
+  plinkoStatus.textContent = plinkoActiveBalls.length
+    ? `${plinkoActiveBalls.length} ball${plinkoActiveBalls.length === 1 ? '' : 's'} in play · last landed in slot ${ball.slot + 1}`
+    : `Slot ${ball.slot + 1} · ${ball.ways.toLocaleString('en-US')} of ${(2 ** ball.rows).toLocaleString('en-US')} paths (${(100 * ball.ways / 2 ** ball.rows).toFixed(2)}%)`;
+  plinkoMessage.textContent = ball.profit < 0
+    ? `Ball landed at ${plinkoFormatMultiplier(ball.multiplier)}. Lost $${Math.abs(ball.profit).toFixed(2)}.`
+    : `Ball landed at ${plinkoFormatMultiplier(ball.multiplier)}. Profit $${ball.profit.toFixed(2)}.`;
+  plinkoUpdateControls();
+  plinkoDrawBoard();
+  if (typeof ball.onSettle === 'function') ball.onSettle({won: ball.won, profit: ball.profit, bet: ball.bet, slot: ball.slot});
+  ball.resolve?.({won: ball.won, profit: ball.profit, bet: ball.bet, slot: ball.slot});
 }
 
 function plinkoRecordStats(stake, profit, win) {
@@ -286,8 +368,7 @@ function plinkoRenderStats(stats = null) {
   canvas._plinkoPoints = points;
 }
 
-async function plinkoRoll() {
-  if (plinkoBusy) return null;
+function plinkoRoll(session = null) {
   const bet = Number(plinkoBetInput.value);
   if (!Number.isFinite(bet) || bet < 0) {
     plinkoMessage.textContent = 'Enter a valid bet amount.';
@@ -297,110 +378,131 @@ async function plinkoRoll() {
     plinkoMessage.textContent = 'Insufficient virtual balance.';
     return null;
   }
-  plinkoBusy = true;
-  plinkoAction.disabled = !plinkoAutoRunning;
-  plinkoRowsInput.disabled = true;
-  plinkoRiskInput.disabled = true;
-  plinkoStatus.textContent = 'Ball in play…';
+  const rows = Math.max(8, Math.min(16, Math.round(Number(plinkoRowsInput.value) || 16)));
+  const risk = plinkoRiskInput.value;
+  const path = Array.from({length: rows}, () => Math.random() < 0.5 ? 0 : 1);
+  const slot = path.reduce((sum, direction) => sum + direction, 0);
+  const multiplier = plinkoTable(rows, risk)[slot];
+  const returned = Math.round(bet * multiplier * 100) / 100;
+  const profit = Math.round((returned - bet) * 100) / 100;
+  const ball = {
+    path,
+    rows,
+    risk,
+    slot,
+    multiplier,
+    ways: plinkoChoose(rows, slot),
+    bet,
+    returned,
+    profit,
+    won: multiplier >= 1
+  };
+
+  // Reserve each stake immediately so rapid clicks and overlapping auto drops
+  // cannot spend the same virtual balance twice.
+  balance = Math.max(0, Math.round((balance - bet) * 100) / 100);
+  localStorage.setItem('virtualBalance', balance);
+  renderBalance();
+  plinkoStatus.textContent = `${plinkoActiveBalls.length + 1} ball${plinkoActiveBalls.length ? 's' : ''} in play…`;
   plinkoLastResult.hidden = true;
-  plinkoPayouts.querySelectorAll('.landed').forEach(cell => cell.classList.remove('landed'));
-  try {
-    const rows = Number(plinkoRowsInput.value), risk = plinkoRiskInput.value;
-    const path = Array.from({length: rows}, () => Math.random() < 0.5 ? 0 : 1);
-    const slot = path.reduce((sum, direction) => sum + direction, 0);
-    const multiplier = plinkoTable(rows, risk)[slot];
-    const ways = plinkoChoose(rows, slot);
-    await plinkoAnimate(path);
-    const returned = bet * multiplier;
-    const profit = returned - bet;
-    const won = multiplier >= 1;
-    balance = Math.round((balance - bet + returned) * 100) / 100;
-    localStorage.setItem('virtualBalance', balance);
-    renderBalance();
-    plinkoRecordStats(bet, profit, won);
-    plinkoLastSlot = slot;
-    plinkoStatus.textContent = `Slot ${slot + 1} · ${ways.toLocaleString('en-US')} of ${(2 ** rows).toLocaleString('en-US')} paths (${(100 * ways / 2 ** rows).toFixed(2)}%)`;
-    plinkoLastResult.textContent = plinkoFormatMultiplier(multiplier);
-    plinkoLastResult.className = profit < 0 ? 'plinko-result-loss' : 'plinko-result-win';
-    plinkoLastResult.hidden = false;
-    plinkoPayouts.querySelector(`[data-slot="${slot}"]`)?.classList.add('landed');
-    plinkoDrawnPath = path;
-    plinkoDrawBoard();
-    plinkoMessage.textContent = profit < 0 ? `Ball landed at ${plinkoFormatMultiplier(multiplier)}. Lost $${Math.abs(profit).toFixed(2)}.` : `Ball landed at ${plinkoFormatMultiplier(multiplier)}. Profit $${profit.toFixed(2)}.`;
-    return {won, profit};
-  } catch (error) {
+  return plinkoAnimate(ball).catch(error => {
     console.error('Plinko roll failed:', error);
-    plinkoMessage.textContent = 'Roll stopped unexpectedly. You can try again.';
+    if (!ball.settled) plinkoFinishBall(ball);
     return null;
-  } finally {
-    plinkoBusy = false;
-    plinkoRowsInput.disabled = false;
-    plinkoRiskInput.disabled = false;
-    plinkoAction.disabled = false;
-  }
+  });
 }
 
 function plinkoSetMode(auto) {
-  if (plinkoAutoRunning) plinkoAutoRunning = false;
+  if (plinkoAutoSession?.running) plinkoStopAuto(plinkoAutoSession, 'Autobet stopped.');
   document.getElementById('plinko-manual').classList.toggle('selected', !auto);
   document.getElementById('plinko-auto').classList.toggle('selected', auto);
   document.getElementById('plinko-auto-options').hidden = !auto;
-  plinkoAction.textContent = auto ? 'Start Autobet' : 'Bet';
+  plinkoUpdateControls();
 }
 
 function plinkoAdjustBet(multiplier) {
   plinkoBetInput.value = (Math.max(0, Number(plinkoBetInput.value) || 0) * multiplier).toFixed(2);
 }
 
-async function plinkoStartAuto() {
+function plinkoStopAuto(session, message = '') {
+  if (!session || session !== plinkoAutoSession || !session.running) return;
+  session.running = false;
+  if (session.timer !== null) clearInterval(session.timer);
+  session.timer = null;
+  plinkoUpdateControls();
+  if (message) plinkoMessage.textContent = message;
+}
+
+function plinkoAutoLaunch(session) {
+  if (!session?.running || session !== plinkoAutoSession) return;
+  if (session.count && session.launched >= session.count) {
+    plinkoStopAuto(session, `Autobet finished after ${session.launched} bets.`);
+    return;
+  }
+  const bet = Number(plinkoBetInput.value);
+  if (!Number.isFinite(bet) || bet < 0 || bet > balance + 1e-9) {
+    plinkoStopAuto(session, bet > balance ? 'Autobet stopped: insufficient virtual balance.' : 'Enter a valid bet amount.');
+    return;
+  }
+  // Count before launching because Instant Bet can resolve synchronously.
+  session.launched += 1;
+  const roll = plinkoRoll(session);
+  if (!roll) {
+    session.launched -= 1;
+    plinkoStopAuto(session, 'Autobet stopped: unable to place the next bet.');
+    return;
+  }
+  roll.then(result => {
+    if (!result || session !== plinkoAutoSession) return;
+    session.netProfit = Math.round((session.netProfit + result.profit) * 100) / 100;
+    if (session.running && document.getElementById('plinko-advanced').checked) {
+      const mode = document.getElementById(result.won ? 'plinko-win-mode' : 'plinko-loss-mode').value;
+      const percent = Number(document.getElementById(result.won ? 'plinko-win-percent' : 'plinko-loss-percent').value) || 0;
+      plinkoBetInput.value = (mode === 'increase' ? Math.max(0, Number(plinkoBetInput.value) || 0) * (1 + Math.max(0, percent) / 100) : session.startingBet).toFixed(2);
+      const stopProfit = Math.max(0, Number(document.getElementById('plinko-stop-profit').value) || 0);
+      const stopLoss = Math.max(0, Number(document.getElementById('plinko-stop-loss').value) || 0);
+      if (stopProfit > 0 && session.netProfit >= stopProfit) plinkoStopAuto(session, 'Autobet stopped at the profit limit.');
+      else if (stopLoss > 0 && session.netProfit <= -stopLoss) plinkoStopAuto(session, 'Autobet stopped at the loss limit.');
+    }
+  }).catch(error => {
+    console.error('Plinko autobet drop failed:', error);
+    plinkoStopAuto(session, 'Autobet stopped unexpectedly. You can start again.');
+  });
+  if (session.count && session.launched >= session.count) {
+    plinkoStopAuto(session, `Autobet finished after ${session.launched} bets.`);
+  }
+}
+
+function plinkoStartAuto() {
   const count = Number(document.getElementById('plinko-bet-count').value);
   if (!Number.isSafeInteger(count) || count < 0) {
     plinkoMessage.textContent = 'Enter a valid number of bets.';
     return;
   }
-  const startingBalance = balance;
-  const startingBet = Math.max(0, Number(plinkoBetInput.value) || 0);
-  let completed = 0;
-  let failed = false;
-  plinkoAutoRunning = true;
-  plinkoAction.textContent = 'Stop Autobet';
-  plinkoMessage.textContent = 'Autobet running…';
-  try {
-    while (plinkoAutoRunning && (!count || completed < count)) {
-      const result = await plinkoRoll();
-      if (!result) break;
-      completed++;
-      const advanced = document.getElementById('plinko-advanced').checked;
-      if (advanced) {
-        const mode = document.getElementById(result.won ? 'plinko-win-mode' : 'plinko-loss-mode').value;
-        const percent = Number(document.getElementById(result.won ? 'plinko-win-percent' : 'plinko-loss-percent').value) || 0;
-        plinkoBetInput.value = (mode === 'increase' ? Number(plinkoBetInput.value) * (1 + Math.max(0, percent) / 100) : startingBet).toFixed(2);
-        const stopProfit = Number(document.getElementById('plinko-stop-profit').value) || 0;
-        const stopLoss = Number(document.getElementById('plinko-stop-loss').value) || 0;
-        const sessionProfit = balance - startingBalance;
-        if ((stopProfit > 0 && sessionProfit >= stopProfit) || (stopLoss > 0 && -sessionProfit >= stopLoss)) break;
-      }
-      if (!plinkoAutoRunning || (count && completed >= count)) break;
-      await new Promise(resolve => setTimeout(resolve, plinkoInstant.checked ? 45 : 140));
-    }
-  } catch (error) {
-    failed = true;
-    console.error('Plinko autobet failed:', error);
-    plinkoMessage.textContent = 'Autobet stopped unexpectedly. You can start again.';
-  } finally {
-    plinkoAutoRunning = false;
-    plinkoAction.textContent = document.getElementById('plinko-auto-options').hidden ? 'Bet' : 'Start Autobet';
+  const startingBet = Number(plinkoBetInput.value);
+  if (!Number.isFinite(startingBet) || startingBet < 0) {
+    plinkoMessage.textContent = 'Enter a valid bet amount.';
+    return;
   }
-  if (failed) return;
-  if (count && completed >= count) plinkoMessage.textContent = `Autobet finished after ${completed} bets.`;
-  else if (balance <= 0 && Number(plinkoBetInput.value) > 0) plinkoMessage.textContent = 'Autobet stopped: insufficient virtual balance.';
-  else if (plinkoMessage.textContent === 'Autobet running…') plinkoMessage.textContent = 'Autobet stopped.';
+  if (startingBet > balance + 1e-9) {
+    plinkoMessage.textContent = 'Insufficient virtual balance.';
+    return;
+  }
+  const session = {running: true, timer: null, count, launched: 0, netProfit: 0, startingBet};
+  plinkoAutoSession = session;
+  plinkoUpdateControls();
+  plinkoMessage.textContent = 'Autobet running…';
+  plinkoAutoLaunch(session);
+  if (session.running) session.timer = setInterval(() => plinkoAutoLaunch(session), 500);
 }
 
 document.getElementById('plinko-manual').addEventListener('click', () => plinkoSetMode(false));
 document.getElementById('plinko-auto').addEventListener('click', () => plinkoSetMode(true));
 plinkoAction.addEventListener('click', () => {
-  if (plinkoAutoRunning) { plinkoAutoRunning = false; plinkoMessage.textContent = 'Stopping after this ball…'; return; }
+  if (plinkoAutoSession?.running) {
+    plinkoStopAuto(plinkoAutoSession, 'Autobet stopped. Balls already in play will finish.');
+    return;
+  }
   if (document.getElementById('plinko-auto-options').hidden) plinkoRoll();
   else plinkoStartAuto();
 });
