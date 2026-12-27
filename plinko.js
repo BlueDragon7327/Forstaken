@@ -330,6 +330,7 @@ function plinkoRecordStats(stake, profit, win) {
 }
 
 function plinkoRenderStats(stats = null) {
+  if (window.combinedStatsView) { window.combinedStatsView.render(); return; }
   if (!stats) {
     try { stats = JSON.parse(localStorage.getItem('plinkoStats') || '{}'); }
     catch { stats = {}; }
@@ -532,7 +533,7 @@ const statsPanel = document.getElementById('live-stats');
 document.getElementById('plinko-stats-toggle').addEventListener('click', () => { statsPanel.hidden = !statsPanel.hidden; plinkoRenderStats(); });
 document.getElementById('plinko-stats-close').addEventListener('click', () => { statsPanel.hidden = true; });
 document.getElementById('plinko-stats-reset').addEventListener('click', () => {
-  localStorage.removeItem('plinkoStats');
+  window.combinedStatsView.clearSelected();
   plinkoRenderStats({profit: 0, wagered: 0, wins: 0, losses: 0, points: [{value: 0, time: Date.now()}]});
 });
 const statsCanvas = document.getElementById('stats-canvas');
@@ -572,6 +573,7 @@ fairnessDialog.querySelector('.wallet-close').addEventListener('click', () => fa
 document.getElementById('plinko-fairness-done').addEventListener('click', () => fairnessDialog.close());
 fairnessDialog.addEventListener('click', event => { if (event.target === fairnessDialog) fairnessDialog.close(); });
 
+window.combinedStatsView=window.createCombinedStatsView({gameName:'Plinko'});
 plinkoRenderTable(false);
 plinkoRenderStats();
 window.addEventListener('resize', () => plinkoDrawBoard());

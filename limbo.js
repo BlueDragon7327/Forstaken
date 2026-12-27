@@ -53,6 +53,7 @@ function limboReadStats() {
 }
 
 function limboRenderStats(stats = limboReadStats()) {
+  if (window.combinedStatsView) { window.combinedStatsView.render(); return; }
   document.getElementById('stats-profit').textContent = limboMoney(stats.profit);
   document.getElementById('stats-profit').classList.toggle('negative', stats.profit < 0);
   document.getElementById('stats-wagered').textContent = limboMoney(stats.wagered);
@@ -240,7 +241,7 @@ const limboStatsPanel = document.getElementById('live-stats');
 document.getElementById('limbo-stats-toggle').addEventListener('click', () => { limboStatsPanel.hidden = !limboStatsPanel.hidden; limboRenderStats(); });
 document.getElementById('limbo-stats-close').addEventListener('click', () => { limboStatsPanel.hidden = true; });
 document.getElementById('limbo-stats-reset').addEventListener('click', () => {
-  localStorage.removeItem('limboStats');
+  window.combinedStatsView.clearSelected();
   limboRenderStats({profit: 0, wagered: 0, wins: 0, losses: 0, points: [{value: 0, time: Date.now()}]});
 });
 const limboStatsCanvas = document.getElementById('stats-canvas');
@@ -278,5 +279,6 @@ limboFairnessDialog.querySelector('.wallet-close').addEventListener('click', () 
 document.getElementById('limbo-fairness-done').addEventListener('click', () => limboFairnessDialog.close());
 limboFairnessDialog.addEventListener('click', event => { if (event.target === limboFairnessDialog) limboFairnessDialog.close(); });
 
+window.combinedStatsView=window.createCombinedStatsView({gameName:'Limbo'});
 limboSyncFields('target');
 limboRenderStats();
