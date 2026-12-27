@@ -14,7 +14,7 @@
 
 - A Stake-inspired casino home page and Originals catalogue
 - A virtual balance shared between local game pages
-- Playable Dice, Mines, Plinko, and Wheel simulations with configurable bets
+- Playable Dice, Limbo, Mines, Plinko, and Wheel simulations with configurable bets
 - Search for games from the header or with **Ctrl+K**
 - Locally stored balance and recent-game history
 
