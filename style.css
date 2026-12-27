@@ -260,3 +260,18 @@ body.originals-active main>#originals-full-page{display:block;margin:0}
 .limbo-fairness-dialog code{color:#b9dbf5}
 .limbo-fairness-dialog>button:last-child{float:right}
 @media(max-width:800px){.limbo-layout{grid-template-columns:1fr}.limbo-controls{order:2;height:auto;max-height:470px}.limbo-stage{min-height:450px}.limbo-result-wrap{top:42%}.limbo-result{font-size:clamp(64px,16vw,100px)}.limbo-fields{left:12px;right:12px;bottom:12px;padding:10px}.limbo-footer{gap:14px;padding:0 14px}.limbo-footer .fairness-pill{padding:10px 12px}}
+
+/* Mines footer toolbar and live stats */
+.mines-footer{position:relative;z-index:2;display:flex;align-items:center;gap:22px;height:64px;padding:0 20px}
+.mines-footer .dice-settings{display:flex;align-items:center;flex:0 0 auto;position:relative}
+.mines-footer .dice-settings>button{display:flex;align-items:center;justify-content:center;line-height:1}
+.mines-footer .toolbar-icon{display:inline-flex;margin:0;background:none;color:#9cb2c4;border:0;padding:0;font-size:20px;cursor:pointer}
+.mines-footer .toolbar-icon:hover{color:#fff}
+.mines-footer img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;margin:0}
+.mines-footer .fairness-pill{margin-left:auto;background:#34434d;padding:11px 16px;display:flex;align-items:center;gap:5px}
+.mines-active #live-stats{z-index:30}
+.mines-active #live-stats .stats-summary #stats-losses,.mines-active #live-stats .stats-summary #stats-profit.negative{color:#ff5265}
+.mines-fairness-dialog{width:min(480px,calc(100vw - 32px));max-width:none;padding:20px;background:#202a30;color:#fff}
+.mines-fairness-dialog p{color:#a9bfd0;line-height:1.55}
+.mines-fairness-dialog>button:last-child{float:right}
+@media(max-width:800px){.mines-footer{gap:14px;padding:0 14px}.mines-footer .fairness-pill{padding:10px 12px}.mines-active #live-stats{right:12px;top:12%;width:min(280px,calc(100vw - 24px))}}
