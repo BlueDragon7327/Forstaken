@@ -140,3 +140,66 @@ body.originals-active main>#originals-full-page{display:block;margin:0}
 .search-empty strong{color:#f5f7fa;font-size:18px}
 .game-search-sports[hidden]{display:none}
 @media(max-width:800px){.game-search-dialog{padding:12px;width:calc(100vw - 20px);height:calc(100dvh - 24px)}.game-search-body{height:auto}.search-game-card{flex-basis:calc((100% - 30px)/3);min-width:96px}.search-results{grid-template-columns:repeat(3,minmax(0,1fr))}.game-search-tabs{margin:12px 0}.search-game-section{margin-bottom:16px}}
+
+
+/* Plinko */
+#plinko-page{display:none}
+.plinko-active main>header~:not(#plinko-page){display:none}
+.plinko-active #plinko-page{display:block}
+.plinko-layout{grid-template-columns:300px minmax(0,1fr);min-height:630px;overflow:hidden}
+.plinko-controls{height:630px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.plinko-controls::-webkit-scrollbar{display:none}
+.plinko-controls select,.plinko-controls #plinko-auto-options>input,.plinko-controls #plinko-advanced-options>input{width:100%;display:block;background:#171f24;color:#f4f7f9;border:1px solid #52616a;border-radius:11px;padding:11px 12px;font:inherit;margin:0 0 14px}
+.plinko-controls select:disabled,.plinko-controls input:disabled{opacity:.6}
+.plinko-controls .advanced-toggle{display:flex;align-items:center;justify-content:space-between;margin:12px 0;color:#a7bfd0}
+.plinko-controls .advanced-toggle input{width:18px;height:18px;accent-color:#1475e1}
+#plinko-auto-options[hidden],#plinko-advanced-options[hidden]{display:none}
+.plinko-rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(54px,.55fr) 16px;align-items:center;gap:6px;margin:0 0 14px}
+.plinko-rule select,.plinko-rule input{min-width:0;width:100%;margin:0;background:#171f24;color:#f4f7f9;border:1px solid #52616a;border-radius:9px;padding:10px;font:inherit}
+.plinko-rule span{color:#a7bfd0}
+.plinko-max-payout{display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px;padding:12px;background:#1a242a;border-radius:10px;color:#a7bfd0}
+.plinko-max-payout strong{color:#fff}
+.plinko-controls .place-bet{width:100%;margin:0 0 8px}
+.plinko-controls .place-bet:disabled{opacity:.7;cursor:wait}
+.plinko-house-edge{color:#9cb2c4;font-size:12px;line-height:1.45;margin:8px 0}
+#plinko-message{min-height:18px;color:#a7bfd0;font-size:13px;margin:8px 0 0}
+.plinko-stage{min-width:0;min-height:630px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;padding:16px 16px 12px;background:#161e23}
+.plinko-stage-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px;color:#a7bfd0;font-size:13px}
+#plinko-last-result{padding:7px 12px;border-radius:18px;background:#34434d;color:#fff;font-size:14px}
+#plinko-last-result.plinko-result-win{background:#20df24;color:#07140a}
+#plinko-last-result.plinko-result-loss{background:#34434d;color:#fff}
+#plinko-board{display:block;width:100%;height:min(56vh,545px);min-height:430px;touch-action:none}
+.plinko-payouts{display:grid;grid-template-columns:repeat(var(--plinko-slots,17),minmax(0,1fr));gap:3px;margin:0 auto;width:100%;max-width:780px}
+.plinko-payout{min-width:0;min-height:34px;display:grid;place-items:center;border-radius:5px 5px 8px 8px;color:#10171b;font-size:clamp(8px,1vw,13px);line-height:1;font-weight:700;transition:transform .15s ease,filter .15s ease,box-shadow .15s ease}
+.plinko-payout.edge{background:#a7e8ea}
+.plinko-payout.outer{background:#68bfe9}
+.plinko-payout.inner{background:#1475e1;color:#fff}
+.plinko-payouts[data-risk="medium"] .plinko-payout.edge{background:#fa6b18;color:#fff}
+.plinko-payouts[data-risk="medium"] .plinko-payout.outer{background:#f2c90a;color:#121719}
+.plinko-payouts[data-risk="medium"] .plinko-payout.inner{background:#33d52a;color:#10171b}
+.plinko-payouts[data-risk="high"] .plinko-payout.edge{background:#ee174f;color:#fff}
+.plinko-payouts[data-risk="high"] .plinko-payout.outer{background:#a42aff;color:#fff}
+.plinko-payouts[data-risk="high"] .plinko-payout.inner{background:#34434d;color:#fff}
+.plinko-payouts[data-risk="expert"] .plinko-payout.edge{background:#f5164c;color:#fff}
+.plinko-payouts[data-risk="expert"] .plinko-payout.outer{background:#fa7722;color:#fff}
+.plinko-payouts[data-risk="expert"] .plinko-payout.inner{background:#7620e8;color:#fff}
+.plinko-payout.landed{transform:translateY(-5px) scale(1.05);filter:brightness(1.17);box-shadow:0 0 0 2px #fff8,0 5px 16px #0007}
+.plinko-board-foot{display:flex;justify-content:space-between;gap:12px;margin:10px 4px 0;color:#8fa6b6;font-size:11px}
+.plinko-footer{position:relative;z-index:2;display:flex;align-items:center;gap:22px;height:64px;padding:0 20px}
+.plinko-footer .dice-settings{display:flex;align-items:center;flex:0 0 auto;position:relative}
+.plinko-footer .dice-settings>button{display:flex;align-items:center;justify-content:center;line-height:1}
+.plinko-footer .toolbar-icon{display:inline-flex;margin:0;background:none;color:#9cb2c4;border:0;padding:0;font-size:20px}
+.plinko-footer .toolbar-icon:hover{color:#fff}
+.plinko-footer img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;margin:0}
+.plinko-footer .fairness-pill{margin-left:auto;background:#34434d;padding:11px 16px;display:flex;align-items:center;gap:5px}
+#plinko-settings-menu{position:absolute;z-index:12;bottom:38px;left:-12px;width:190px;background:#29363e;border:1px solid #40515e;border-radius:12px;box-shadow:0 8px 24px #0007;padding:12px;color:#fff}
+#plinko-settings-menu[hidden]{display:none}
+#plinko-settings-menu label{display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;cursor:pointer;margin:0}
+#plinko-settings-menu input{accent-color:#1475e1;width:18px;height:18px}
+.plinko-active #live-stats{z-index:30}
+.plinko-active #live-stats .stats-summary #stats-losses,.plinko-active #live-stats .stats-summary #stats-profit.negative{color:#ff5265}
+.plinko-fairness-dialog{width:min(480px,calc(100vw - 32px));max-width:none;padding:20px;background:#202a30;color:#fff}
+.plinko-fairness-dialog p{color:#a9bfd0;line-height:1.55}
+.plinko-fairness-dialog code{color:#b9dbf5}
+.plinko-fairness-dialog>button:last-child{float:right}
+@media(max-width:800px){.plinko-layout{grid-template-columns:1fr}.plinko-controls{order:2;height:auto;max-height:470px}.plinko-stage{min-height:450px;padding:12px}.plinko-stage #plinko-board{height:54vh;min-height:300px}.plinko-board-foot{font-size:10px}.plinko-footer{gap:14px;padding:0 14px}.plinko-footer .fairness-pill{padding:10px 12px}}
