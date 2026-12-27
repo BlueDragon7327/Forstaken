@@ -91,14 +91,31 @@ function limboRecord(bet, profit, won) {
 }
 
 function limboAnimateResult(multiplier, won) {
-  limboResult.textContent = limboMultiplier(multiplier);
-  limboResult.className = 'limbo-result ' + (won ? 'limbo-win' : 'limbo-loss');
-  limboResultLabel.textContent = won ? 'Target reached' : 'Below target';
-  if (!limboInstant.checked) {
-    limboResult.classList.remove('limbo-pop');
-    void limboResult.offsetWidth;
-    limboResult.classList.add('limbo-pop');
+  limboResult.className = 'limbo-result';
+  limboResultLabel.textContent = limboInstant.checked ? (won ? 'Target reached' : 'Below target') : 'Rolling…';
+  if (limboInstant.checked) {
+    limboResult.textContent = limboMultiplier(multiplier);
+    limboResult.classList.add(won ? 'limbo-win' : 'limbo-loss');
+    return Promise.resolve();
   }
+  limboResult.textContent = limboMultiplier(1);
+  const duration = Math.min(1600, Math.max(750, 750 + Math.log10(Math.max(1, multiplier)) * 220));
+  const started = performance.now();
+  return new Promise(resolve => {
+    function countUp(now) {
+      const progress = Math.min(1, (now - started) / duration);
+      const eased = Math.pow(progress, 2.35);
+      const current = 1 + (multiplier - 1) * eased;
+      limboResult.textContent = limboMultiplier(progress === 1 ? multiplier : current);
+      if (progress < 1) requestAnimationFrame(countUp);
+      else {
+        limboResult.classList.add(won ? 'limbo-win' : 'limbo-loss', 'limbo-pop');
+        limboResultLabel.textContent = won ? 'Target reached' : 'Below target';
+        resolve();
+      }
+    }
+    requestAnimationFrame(countUp);
+  });
 }
 
 async function limboRoll() {
@@ -124,8 +141,7 @@ async function limboRoll() {
   const returned = won ? bet * target : 0;
   const profit = returned - bet;
   limboMessage.textContent = 'Rolling…';
-  if (!limboInstant.checked) await new Promise(resolve => setTimeout(resolve, 260));
-  limboAnimateResult(result, won);
+  await limboAnimateResult(result, won);
   balance = Math.round((balance - bet + returned) * 100) / 100;
   localStorage.setItem('virtualBalance', balance);
   renderBalance();
