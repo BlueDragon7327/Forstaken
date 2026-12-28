@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Forstaken</h1>
-  <p><strong>An unofficial, browser-based Stake-style practice simulation</strong></p>
-  <p>🎮 Virtual balance only &nbsp; · &nbsp; 💻 Runs locally &nbsp; · &nbsp; 🚫 No real-money gambling</p>
+  <p><strong>World's Best Stake Clone for Fake/Simulated Betting. </strong></p>
+  <p>🔓 Open Source &nbsp; · &nbsp; 💻 Easy Local Setup &nbsp; · &nbsp; 🚫 No real-money gambling</p>
 </div>
 
 ---
